@@ -18,4 +18,14 @@ delete_person:
       required: true
       selector:
         text:
+rename_person:
+  fields:
+    person:
+      required: true
+      selector:
+        text:
+    new_name:
+      required: true
+      selector:
+        text:
 report:

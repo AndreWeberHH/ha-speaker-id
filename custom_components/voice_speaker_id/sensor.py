@@ -18,7 +18,11 @@ async def async_setup_entry(
 ) -> None:
     """Add the sensors."""
     async_add_entities(
-        [SpeakerSensor(entry, "speaker"), EnrollmentSensor(entry, "enrollment")]
+        [
+            SpeakerSensor(entry, "speaker"),
+            EnrollmentSensor(entry, "enrollment"),
+            PersonsSensor(entry, "persons"),
+        ]
     )
 
 
@@ -52,3 +56,22 @@ class EnrollmentSensor(SpeakerEntity, SensorEntity):
             "active": self.manager.enrolling is not None,
             "last_sample": self.manager.last_sample,
         }
+
+
+class PersonsSensor(SpeakerEntity, SensorEntity):
+    """Who is enrolled, with the number of samples."""
+
+    @property
+    def native_value(self) -> str | None:
+        """Return for example: Person A (15), Person B (12)."""
+        if self.manager.persons is None:
+            return None
+        text = ", ".join(
+            f"{name} ({count})" for name, count in sorted(self.manager.persons.items())
+        )
+        return text[:255] or "-"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the numbers by name."""
+        return {"persons": self.manager.persons}

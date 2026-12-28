@@ -76,6 +76,7 @@ async def setup(hass):
             }
         ),
         add_sample=AsyncMock(return_value={"accepted": True}),
+        persons=AsyncMock(return_value={"Person A": 15}),
     )
     manager = SpeakerManager(hass, client, "stt.source")
     entry = SimpleNamespace(

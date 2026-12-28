@@ -129,6 +129,17 @@ class Voices:
                 self._save()
             return found
 
+    def rename(self, old: str, new: str) -> str:
+        """Give a person another name, never merge two people."""
+        with self.lock:
+            if old not in self.people:
+                return "not_found"
+            if new in self.people:
+                return "exists"
+            self.people[new] = self.people.pop(old)
+            self._save()
+            return "renamed"
+
     def identify(self, audio: np.ndarray) -> dict:
         speech = keep_speech(audio)
         out = {
@@ -231,6 +242,8 @@ def make_handler(voices: Voices, key: str) -> type[BaseHTTPRequestHandler]:
                 case ("POST", ["persons", name, "samples"]) if 0 < len(name) <= 50:
                     if (audio := self._audio()) is not None:
                         self._send(200, voices.add(name, audio))
+                case ("POST", ["persons", old, "rename", new]) if 0 < len(new) <= 50:
+                    self._send(200, {"result": voices.rename(old, new)})
                 case ("DELETE", ["persons", name]):
                     self._send(200, {"removed": voices.remove(name)})
                 case _:

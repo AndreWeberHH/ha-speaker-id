@@ -33,7 +33,7 @@ Thresholds are options of the app. The action `voice_speaker_id.report` shows ho
 
 ## Data
 
-Recordings are not stored, only the numeric voice prints and the names, in the data folder of the app. They are left out of Home Assistant backups, so teach the voices again after a restore. Delete a person with the action `voice_speaker_id.delete_person`. Ask people before you enroll them.
+Recordings are not stored, only the numeric voice prints and the names, in the data folder of the app. They are left out of Home Assistant backups, so teach the voices again after a restore. The sensor *Enrolled persons* lists them. Rename a person with the action `voice_speaker_id.rename_person`, delete one with `voice_speaker_id.delete_person`. Ask people before you enroll them.
 
 ## Sources
 

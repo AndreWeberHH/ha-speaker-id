@@ -25,6 +25,9 @@
       },
       "enrollment": {
         "name": "Stimmproben"
+      },
+      "persons": {
+        "name": "Eingelernte Personen"
       }
     },
     "stt": {
@@ -75,6 +78,20 @@
     "report": {
       "name": "Bericht",
       "description": "Zeigt, wie gut sich die Stimmproben unterscheiden."
+    },
+    "rename_person": {
+      "name": "Person umbenennen",
+      "description": "Ändert den Namen, die Stimmproben bleiben.",
+      "fields": {
+        "person": {
+          "name": "Bisheriger Name",
+          "description": "Der Name, wie er jetzt angezeigt wird."
+        },
+        "new_name": {
+          "name": "Neuer Name",
+          "description": "Darf noch nicht vergeben sein."
+        }
+      }
     }
   }
 }

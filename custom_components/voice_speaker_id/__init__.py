@@ -1,5 +1,7 @@
 """Recognize who speaks to Assist, compared locally."""
 
+from datetime import timedelta
+
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
@@ -13,6 +15,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .client import SpeakerClient, SpeakerServiceError
@@ -21,6 +24,7 @@ from .const import (
     CONF_SOURCE,
     DOMAIN,
     ENROLL_SAMPLES,
+    PERSONS_REFRESH_SECONDS,
     RESERVED_NAMES,
 )
 from .manager import SpeakerManager
@@ -67,6 +71,26 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise HomeAssistantError(f"Service not available: {err}") from err
         if not found:
             raise ServiceValidationError("This person is not known")
+        await _manager(hass).async_refresh_persons()
+
+    async def rename(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        old, new = call.data["person"], call.data["new_name"]
+        if manager.enrolling is not None:
+            raise ServiceValidationError("Stop taking voice samples first")
+        try:
+            result = await manager.client.rename(old, new)
+        except SpeakerServiceError as err:
+            raise HomeAssistantError(f"Service not available: {err}") from err
+        if result == "exists":
+            raise ServiceValidationError("The new name is already in use")
+        if result != "renamed":
+            raise ServiceValidationError("This person is not known")
+        if manager.person == old:
+            manager.person = new
+        if manager.speaker == old:
+            manager.speaker = new
+        await manager.async_refresh_persons()
 
     async def report(call: ServiceCall) -> ServiceResponse:
         client = _manager(hass).client
@@ -97,6 +121,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     hass.services.async_register(
         DOMAIN,
+        "rename_person",
+        rename,
+        vol.Schema({vol.Required("person"): PERSON, vol.Required("new_name"): PERSON}),
+    )
+    hass.services.async_register(
+        DOMAIN,
         "report",
         report,
         vol.Schema({}),
@@ -113,8 +143,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: SpeakerConfigEntry) -> b
         entry.data[CONF_PORT],
         entry.data[CONF_API_KEY],
     )
-    entry.runtime_data = SpeakerManager(hass, client, entry.data[CONF_SOURCE])
+    manager = SpeakerManager(hass, client, entry.data[CONF_SOURCE])
+    entry.runtime_data = manager
+    await manager.async_refresh_persons()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(
+        async_track_time_interval(
+            hass,
+            manager.async_refresh_persons,
+            timedelta(seconds=PERSONS_REFRESH_SECONDS),
+        )
+    )
     return True
 
 

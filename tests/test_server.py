@@ -102,5 +102,13 @@ def test_only_numbers_stored(service):
 
 def test_reload_and_delete(service):
     assert server.Voices(MODELS, service.data, {}).counts()["Anna Müller"] == 5
-    assert service("DELETE", "/persons/Anna%20M%C3%BCller")[1]["removed"]
-    assert "Anna" not in (service.data / "profiles.json").read_text()
+    old, new = "/persons/Anna%20M%C3%BCller", "Ren%C3%A9"
+    assert service("POST", f"{old}/rename/Reed%20M%C3%BCller")[1]["result"] == "exists"
+    assert service("POST", f"/persons/Nobody/rename/{new}")[1]["result"] == "not_found"
+    before = json.loads((service.data / "profiles.json").read_text())["Anna Müller"]
+    assert service("POST", f"{old}/rename/{new}")[1]["result"] == "renamed"
+    after = json.loads((service.data / "profiles.json").read_text())
+    assert after["René"] == before and "Anna Müller" not in after
+    assert service("POST", "/identify", pcm("Anna-6"))[1]["name"] == "René"
+    assert service("DELETE", f"/persons/{new}")[1]["removed"]
+    assert "René" not in json.loads((service.data / "profiles.json").read_text())

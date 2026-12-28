@@ -25,6 +25,9 @@
       },
       "enrollment": {
         "name": "Enrollment"
+      },
+      "persons": {
+        "name": "Enrolled persons"
       }
     },
     "stt": {
@@ -75,6 +78,20 @@
     "report": {
       "name": "Report",
       "description": "Shows how well the stored samples separate."
+    },
+    "rename_person": {
+      "name": "Rename person",
+      "description": "Changes the name, the voice samples stay.",
+      "fields": {
+        "person": {
+          "name": "Current name",
+          "description": "The name as it is shown now."
+        },
+        "new_name": {
+          "name": "New name",
+          "description": "Must not be in use yet."
+        }
+      }
     }
   }
 }

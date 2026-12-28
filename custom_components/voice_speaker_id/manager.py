@@ -30,6 +30,7 @@ class SpeakerManager:
         self.speaker = STATE_UNCERTAIN
         self.details: dict[str, Any] = {"reason": "no_run_yet"}
         self.person = ""
+        self.persons: dict[str, int] | None = None
         self.enrolling: str | None = None
         self.taken = 0
         self.wanted = ENROLL_SAMPLES
@@ -48,6 +49,16 @@ class SpeakerManager:
     def _changed(self) -> None:
         for listener in list(self._listeners):
             listener()
+
+    async def async_refresh_persons(self, _now: Any = None) -> None:
+        """Read who is enrolled, None while the service is away."""
+        try:
+            persons = await self.client.persons()
+        except SpeakerServiceError:
+            persons = None
+        if persons != self.persons:
+            self.persons = persons
+            self._changed()
 
     @callback
     def async_begin_run(self) -> int:
@@ -125,6 +136,7 @@ class SpeakerManager:
             self.last_sample = "service_unavailable"
             self._changed()
             return
+        await self.async_refresh_persons()
         if self.enrolling != person:
             return
         if answer.get("accepted"):

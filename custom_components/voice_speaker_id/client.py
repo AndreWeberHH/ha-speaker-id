@@ -62,3 +62,8 @@ class SpeakerClient:
         """Delete a person."""
         result = await self._request("DELETE", f"/persons/{quote(person, safe='')}")
         return bool(result.get("removed"))
+
+    async def rename(self, old: str, new: str) -> str:
+        """Rename a person, return renamed, exists or not_found."""
+        path = f"/persons/{quote(old, safe='')}/rename/{quote(new, safe='')}"
+        return str((await self._request("POST", path)).get("result"))

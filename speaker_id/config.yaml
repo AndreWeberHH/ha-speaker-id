@@ -1,5 +1,5 @@
 name: Speaker ID
-version: 0.1.0
+version: 0.2.0
 slug: speaker_id
 description: Compares voices locally, for the Speaker ID integration
 url: https://github.com/AndreWeberHH/ha-speaker-id
