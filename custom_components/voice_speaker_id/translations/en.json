@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "confirm": {
+        "title": "Speaker ID",
+        "description": "Choose the speech-to-text entity that keeps doing the transcription.",
+        "data": {
+          "source_entity": "Speech-to-text"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The app does not answer."
+    },
+    "abort": {
+      "use_app": "Start the Speaker ID app, it sets this up.",
+      "already_configured": "Already set up.",
+      "single_instance_allowed": "Already set up."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "speaker": {
+        "name": "Speaker"
+      },
+      "enrollment": {
+        "name": "Enrollment"
+      }
+    },
+    "stt": {
+      "stt": {
+        "name": "Speech-to-text"
+      }
+    },
+    "switch": {
+      "enroll": {
+        "name": "Take voice samples"
+      }
+    },
+    "text": {
+      "person": {
+        "name": "Person to enroll"
+      }
+    }
+  },
+  "services": {
+    "start_enrollment": {
+      "name": "Start enrollment",
+      "description": "Takes the next sentences as samples. They are not carried out.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Name shown when recognized."
+        },
+        "samples": {
+          "name": "Samples",
+          "description": "Ends by itself after this many."
+        }
+      }
+    },
+    "stop_enrollment": {
+      "name": "Stop enrollment",
+      "description": "Returns to normal operation."
+    },
+    "delete_person": {
+      "name": "Delete person",
+      "description": "Deletes all voice prints of a person.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Name of the person."
+        }
+      }
+    },
+    "report": {
+      "name": "Report",
+      "description": "Shows how well the stored samples separate."
+    }
+  }
+}

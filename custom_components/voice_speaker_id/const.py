@@ -1,0 +1,19 @@
+"""Constants."""
+
+DOMAIN = "voice_speaker_id"
+
+CONF_API_KEY = "api_key"
+CONF_SOURCE = "source_entity"
+DEFAULT_SOURCE = "stt.home_assistant_cloud"
+
+STATE_UNCERTAIN = "unsicher"
+STATE_UNRECOGNIZED = "unbekannt"
+RESERVED_NAMES = {STATE_UNCERTAIN, STATE_UNRECOGNIZED, "unknown", "unavailable"}
+
+# The transcript never waits longer than this for the comparison
+HOLD_SECONDS = 0.4
+REQUEST_SECONDS = 4
+MAX_AUDIO_SECONDS = 30
+
+ENROLL_SAMPLES = 15
+ENROLL_IDLE_SECONDS = 180

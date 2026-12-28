@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "confirm": {
+        "title": "Speaker ID",
+        "description": "Wähle die Spracherkennung, die weiterhin den Text liefert.",
+        "data": {
+          "source_entity": "Spracherkennung"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die App antwortet nicht."
+    },
+    "abort": {
+      "use_app": "Starte die App Speaker ID, sie richtet das hier ein.",
+      "already_configured": "Schon eingerichtet.",
+      "single_instance_allowed": "Schon eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "speaker": {
+        "name": "Sprecher"
+      },
+      "enrollment": {
+        "name": "Stimmproben"
+      }
+    },
+    "stt": {
+      "stt": {
+        "name": "Spracherkennung"
+      }
+    },
+    "switch": {
+      "enroll": {
+        "name": "Stimmproben aufnehmen"
+      }
+    },
+    "text": {
+      "person": {
+        "name": "Person für Stimmproben"
+      }
+    }
+  },
+  "services": {
+    "start_enrollment": {
+      "name": "Stimmproben aufnehmen",
+      "description": "Nimmt die nächsten Sätze als Stimmproben. Sie werden nicht ausgeführt.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Name, der bei Erkennung angezeigt wird."
+        },
+        "samples": {
+          "name": "Anzahl",
+          "description": "Danach endet die Aufnahme von selbst."
+        }
+      }
+    },
+    "stop_enrollment": {
+      "name": "Aufnahme beenden",
+      "description": "Zurück zum normalen Betrieb."
+    },
+    "delete_person": {
+      "name": "Person löschen",
+      "description": "Löscht alle Stimmabdrücke einer Person.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Name der Person."
+        }
+      }
+    },
+    "report": {
+      "name": "Bericht",
+      "description": "Zeigt, wie gut sich die Stimmproben unterscheiden."
+    }
+  }
+}

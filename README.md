@@ -1,0 +1,44 @@
+# Speaker ID for Assist
+
+Tells Home Assistant who is speaking to Assist. Everything about the voice is compared on your own machine.
+
+The repository has two parts:
+
+- **App `Speaker ID`**: a small service that turns speech into a voice print and compares it. It is only reachable inside the internal app network and needs a key that it creates itself.
+- **Integration `voice_speaker_id`**: a speech-to-text entity that wraps the one you already use. Audio goes on unchanged, the text comes back unchanged. Beside that, the voice is compared.
+
+If the service is slow or away, speech recognition carries on as before.
+
+## Install
+
+1. Add this repository in the app store of Home Assistant and install the app. The first build downloads about 100 MB. Do not start it yet.
+2. Add the same repository to the Marketplace (category integration) and download the integration.
+3. Start the app. Home Assistant then discovers the integration. Confirm it and choose your current speech-to-text entity.
+4. Copy your Assist pipeline, choose the new speech-to-text entity in the copy, and assign the copy to the satellites you want.
+
+## Teach voices
+
+Enter a name in *Person to enroll* and switch on *Take voice samples*. Each sentence spoken through the pipeline is now a sample. It is **not** transcribed and **not** carried out. The satellite may signal that it understood nothing, that is expected. It ends after 15 samples, or after three minutes without one. A person is used for comparison from three samples on.
+
+## Result
+
+The sensor *Speaker* shows the name, `unsicher` (uncertain) or `unbekannt` (unrecognized). Attributes: `score`, `margin` to the next person, `speech_seconds`, `reason`, `recognized_at`. At the start of each request it goes back to `unsicher`, so an old name never stays.
+
+Thresholds are options of the app. The action `voice_speaker_id.report` shows how well the stored samples separate, for both included models.
+
+## Limits
+
+- Very short commands carry too little voice and stay `unsicher`.
+- This is a convenience, not a security feature. A recording can fool it. Do not unlock doors with it.
+
+## Data
+
+Recordings are not stored, only the numeric voice prints and the names, in the data folder of the app. They are left out of Home Assistant backups, so teach the voices again after a restore. Delete a person with the action `voice_speaker_id.delete_person`. Ask people before you enroll them.
+
+## Sources
+
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), with models from [3D-Speaker](https://github.com/modelscope/3D-Speaker) (CAM++) and [WeSpeaker](https://github.com/wenet-e2e/wespeaker) (ResNet34). Both are downloaded when the app is built and checked against fixed checksums.
+
+## Tests
+
+`tests/test_integration.py` needs `homeassistant`, `pytest` and `pytest-asyncio`. `tests/test_server.py` also needs `sherpa-onnx`, the models (`MODEL_DIR`) and synthetic voices (`VOICE_DIR`).

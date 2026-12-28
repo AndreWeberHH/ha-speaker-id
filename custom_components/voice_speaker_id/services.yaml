@@ -1,0 +1,21 @@
+start_enrollment:
+  fields:
+    person:
+      required: true
+      selector:
+        text:
+    samples:
+      default: 15
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+stop_enrollment:
+delete_person:
+  fields:
+    person:
+      required: true
+      selector:
+        text:
+report:
