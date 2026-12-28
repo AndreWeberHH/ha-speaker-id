@@ -155,6 +155,11 @@ def test_recording_mode(tmp_path):
     with pytest.raises(urllib.error.HTTPError) as refused:
         call(closed, "GET", "/recordings.zip")
     assert refused.value.code == 403
+    voices.add("B", server.np.frombuffer(audio, "<i2").astype(np.float32) / 32768)
+    with zipfile.ZipFile(io.BytesIO(recordings.archive(voices))) as archive:
+        assert len(archive.namelist()) == 4
+        prints = json.loads(archive.read("voices.json"))
+    assert "campplus" in prints["B"][0]["prints"]
     old = recordings._files()[0]
     os.utime(old, (0, 0))
     recordings.expire()

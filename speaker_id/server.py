@@ -191,6 +191,11 @@ class Voices:
             return out | {"reason": "ambiguous"}
         return out | {"result": "recognized", "name": name}
 
+    def export(self) -> str:
+        """Return the voice prints, to compare other rules with recordings."""
+        with self.lock:
+            return json.dumps(self.people, ensure_ascii=False)
+
     def quality(self) -> dict:
         """Score each stored sample against its own and the other voices."""
         report: dict = {}
@@ -284,11 +289,14 @@ class Recordings:
             self.expire()
             time.sleep(3600)
 
-    def archive(self) -> bytes:
+    def archive(self, voices: Voices | None = None) -> bytes:
+        """Return all recordings, and the voice prints to compare them with."""
         out = io.BytesIO()
         with self.lock, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
             for file in self._files():
                 archive.write(file, f"{unquote(file.parent.name)}/{file.name}")
+            if voices and self.prefix:
+                archive.writestr("voices.json", voices.export())
         return out.getvalue()
 
 
@@ -304,7 +312,9 @@ PAGE = """<!doctype html><meta charset="utf-8">
 
 
 def make_page_handler(
-    recordings: Recordings, allowed: str = INGRESS_FROM
+    recordings: Recordings,
+    allowed: str = INGRESS_FROM,
+    voices: Voices | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     """Build the handler of the page, reachable through Home Assistant only."""
 
@@ -328,7 +338,7 @@ def make_page_handler(
                 return
             match (self.command, self.path.split("?")[0].strip("/")):
                 case ("GET", "recordings.zip"):
-                    self._send(200, "application/zip", recordings.archive())
+                    self._send(200, "application/zip", recordings.archive(voices))
                 case ("POST", "delete"):
                     recordings.remove()
                     self.send_response(303)
@@ -471,7 +481,9 @@ def main() -> None:
     server = ThreadingHTTPServer((host, PORT), make_handler(voices, key, recordings))
     page = ThreadingHTTPServer(
         (host, INGRESS_PORT),
-        make_page_handler(recordings, os.environ.get("INGRESS_FROM", INGRESS_FROM)),
+        make_page_handler(
+            recordings, os.environ.get("INGRESS_FROM", INGRESS_FROM), voices
+        ),
     )
     threading.Thread(target=page.serve_forever, daemon=True).start()
     threading.Thread(target=recordings.expire_forever, daemon=True).start()
