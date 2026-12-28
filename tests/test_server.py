@@ -3,6 +3,7 @@
 Needs MODEL_DIR (the two models) and VOICE_DIR (<voice>-<n>.wav, 16 kHz mono).
 """
 
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import time
 import urllib.error
 import urllib.request
 import wave
+import zipfile
 from http.server import ThreadingHTTPServer
 
 import numpy as np
@@ -112,3 +114,54 @@ def test_reload_and_delete(service):
     assert service("POST", "/identify", pcm("Anna-6"))[1]["name"] == "René"
     assert service("DELETE", f"/persons/{new}")[1]["removed"]
     assert "René" not in json.loads((service.data / "profiles.json").read_text())
+
+
+def test_recording_mode(tmp_path):
+    recordings = server.Recordings(tmp_path, "Rec ")
+    voices = server.Voices(MODELS, tmp_path, {})
+    http = ThreadingHTTPServer(
+        ("127.0.0.1", 0), server.make_handler(voices, "k", recordings)
+    )
+    page = ThreadingHTTPServer(
+        ("127.0.0.1", 0), server.make_page_handler(recordings, "127.0.0.1")
+    )
+    closed = ThreadingHTTPServer(("127.0.0.1", 0), server.make_page_handler(recordings))
+    for one in (http, page, closed):
+        threading.Thread(target=one.serve_forever, daemon=True).start()
+
+    def call(on, method, path, body=None):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{on.server_port}{path}",
+            data=body,
+            method=method,
+            headers={"Authorization": "Bearer k"},
+        )
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.read()
+
+    audio = pcm("Anna-1")
+    path = "/persons/Rec%20Ren%C3%A9%201/samples"
+    for _ in range(3):
+        assert json.loads(call(http, "POST", path, audio))["accepted"]
+    assert json.loads(call(http, "GET", "/persons"))["persons"] == {"Rec René 1": 3}
+    assert not voices.people
+    assert json.loads(call(http, "POST", "/identify", audio))["reason"] == "no_profiles"
+    with zipfile.ZipFile(io.BytesIO(call(page, "GET", "/recordings.zip"))) as archive:
+        names = archive.namelist()
+        assert len(names) == 3 and names[0].startswith("Rec René 1/")
+        with wave.open(io.BytesIO(archive.read(names[0]))) as file:
+            assert file.readframes(file.getnframes()) == audio
+    assert "Rec René 1: 3" in call(page, "GET", "/").decode()
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        call(closed, "GET", "/recordings.zip")
+    assert refused.value.code == 403
+    old = recordings._files()[0]
+    os.utime(old, (0, 0))
+    recordings.expire()
+    assert recordings.counts() == {"Rec René 1": 2}
+    call(http, "POST", "/persons/Rec%20B/samples", audio)
+    assert json.loads(call(http, "DELETE", "/persons/Rec%20B"))["removed"]
+    call(page, "POST", "/delete", b"")
+    assert recordings.counts() == {} and not list(tmp_path.glob("recordings"))
+    off = server.Recordings(tmp_path, "")
+    assert not off.wanted("Rec René 1")

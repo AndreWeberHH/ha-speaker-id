@@ -1,5 +1,5 @@
 name: Speaker ID
-version: 0.2.0
+version: 0.3.0
 slug: speaker_id
 description: Compares voices locally, for the Speaker ID integration
 url: https://github.com/AndreWeberHH/ha-speaker-id
@@ -9,11 +9,17 @@ arch:
 boot: auto
 startup: services
 homeassistant: 2026.12.0
+ingress: true
+ingress_port: 8098
+panel_title: Speaker ID
+panel_icon: mdi:account-voice
 discovery:
   - voice_speaker_id
 # Voice prints stay on this machine, also when backups are stored elsewhere.
 backup_exclude:
   - "*profiles.json"
+  - "*recordings"
+  - "*recordings/*"
 options:
   model: campplus
   threshold: 0.6
@@ -26,3 +32,4 @@ schema:
   unrecognized_below: float(0,1)
   margin: float(0,1)
   min_speech_seconds: float(0.3,5)
+  recording_prefix: str?

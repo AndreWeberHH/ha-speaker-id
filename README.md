@@ -33,7 +33,11 @@ Thresholds are options of the app. The action `voice_speaker_id.report` shows ho
 
 ## Data
 
-Recordings are not stored, only the numeric voice prints and the names, in the data folder of the app. They are left out of Home Assistant backups, so teach the voices again after a restore. The sensor *Enrolled persons* lists them. Rename a person with the action `voice_speaker_id.rename_person`, delete one with `voice_speaker_id.delete_person`. Ask people before you enroll them.
+Recordings are not stored (see below for the one exception), only the numeric voice prints and the names, in the data folder of the app. They are left out of Home Assistant backups, so teach the voices again after a restore. The sensor *Enrolled persons* lists them. Rename a person with the action `voice_speaker_id.rename_person`, delete one with `voice_speaker_id.delete_person`. Ask people before you enroll them.
+
+## Recording mode for measurements
+
+To compare models or thresholds you need real sentences. The app option `recording_prefix` is empty by default, and nothing is recorded. If you set it, for example to `Test`, then enrolling a name that starts with it keeps the audio instead of a voice print. It is not transcribed, not carried out and not used for the comparison. *Enrolled persons* shows the count. The page of the app offers the download and *Delete all*. Recordings are left out of backups and are deleted after seven days. Ask everybody first, and remove the option afterwards.
 
 ## Sources
 

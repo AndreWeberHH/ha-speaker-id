@@ -1,20 +1,27 @@
 """Local voice comparison service.
 
 Takes raw audio (16 kHz, 16 bit, mono), returns who it sounds like. Only the
-numeric voice prints are stored, never the audio.
+numeric voice prints are stored, never the audio. The one exception is the
+recording mode for measurements, which is off unless an option names a prefix.
 """
 
+from datetime import UTC, datetime
 import hmac
+import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import socket
 import threading
 import time
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 import urllib.request
+import wave
+import zipfile
 
 import numpy as np
 import sherpa_onnx
@@ -24,6 +31,11 @@ MAX_BODY = SAMPLE_RATE * 2 * 40
 FRAME = SAMPLE_RATE // 50
 MIN_SAMPLES = 3
 PORT = 8099
+INGRESS_PORT = 8098
+# Only the Supervisor may ask for the page, it has checked the login
+INGRESS_FROM = "172.30.32.2"
+RECORDINGS_PER_NAME = 40
+RECORDING_DAYS = 7
 DISCOVERY = "voice_speaker_id"
 
 DEFAULTS = {
@@ -32,6 +44,7 @@ DEFAULTS = {
     "unrecognized_below": 0.25,
     "margin": 0.1,
     "min_speech_seconds": 1.0,
+    "recording_prefix": "",
 }
 
 
@@ -208,8 +221,153 @@ class Voices:
         return report
 
 
-def make_handler(voices: Voices, key: str) -> type[BaseHTTPRequestHandler]:
+class Recordings:
+    """Audio for measurements, only for names that start with the prefix.
+
+    Enrolling such a name keeps the audio instead of a voice print. It never
+    takes part in the comparison and goes away by itself after some days.
+    """
+
+    def __init__(self, data: Path, prefix: str) -> None:
+        self.folder = data / "recordings"
+        self.prefix = (prefix or "").strip()
+        self.lock = threading.Lock()
+
+    def wanted(self, name: str) -> bool:
+        return bool(self.prefix) and name.startswith(self.prefix)
+
+    def _files(self) -> list[Path]:
+        return sorted(self.folder.glob("*/*.wav"))
+
+    def counts(self) -> dict[str, int]:
+        with self.lock:
+            found: dict[str, int] = {}
+            for file in self._files():
+                name = unquote(file.parent.name)
+                found[name] = found.get(name, 0) + 1
+            return found
+
+    def add(self, name: str, audio: np.ndarray, raw: bytes) -> dict:
+        seconds = round(len(keep_speech(audio)) / SAMPLE_RATE, 2)
+        folder = self.folder / quote(name, safe=" ")
+        with self.lock:
+            count = len(list(folder.glob("*.wav")))
+            accepted = seconds >= 0.3 and count < RECORDINGS_PER_NAME
+            if accepted:
+                folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+                with wave.open(str(folder / f"{stamp}.wav"), "wb") as file:
+                    file.setparams((1, 2, SAMPLE_RATE, 0, "NONE", ""))
+                    file.writeframes(raw)
+                count += 1
+        return {"accepted": accepted, "speech_seconds": seconds, "count": count}
+
+    def remove(self, name: str | None = None) -> bool:
+        """Delete the recordings of one name, or all of them."""
+        target = self.folder / quote(name, safe=" ") if name else self.folder
+        with self.lock:
+            if name in (".", "..") or not target.is_dir():
+                return False
+            shutil.rmtree(target)
+            return True
+
+    def expire(self) -> None:
+        """Delete what is too old."""
+        limit = time.time() - RECORDING_DAYS * 86400
+        with self.lock:
+            for file in self._files():
+                if file.stat().st_mtime < limit:
+                    file.unlink()
+
+    def expire_forever(self) -> None:
+        while True:
+            self.expire()
+            time.sleep(3600)
+
+    def archive(self) -> bytes:
+        out = io.BytesIO()
+        with self.lock, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+            for file in self._files():
+                archive.write(file, f"{unquote(file.parent.name)}/{file.name}")
+        return out.getvalue()
+
+
+PAGE = """<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width"><title>Speaker ID</title>
+<style>body{{font:16px system-ui;margin:2em;color-scheme:light dark}}</style>
+<h1>Recordings for measurements</h1><p>{state}</p><ul>{rows}</ul>
+<p>Deleted by itself after {days} days.</p>
+<p><a href="recordings.zip" download>Download</a></p>
+<form method="post" action="delete"
+ onsubmit="return confirm('Delete all recordings?')"><button>Delete all</button></form>
+"""
+
+
+def make_page_handler(
+    recordings: Recordings, allowed: str = INGRESS_FROM
+) -> type[BaseHTTPRequestHandler]:
+    """Build the handler of the page, reachable through Home Assistant only."""
+
+    class Page(BaseHTTPRequestHandler):
+        timeout = 60
+
+        def log_message(self, *args) -> None:
+            """Keep names and requests out of the log."""
+
+        def _send(self, status: int, kind: str, body: bytes) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _route(self) -> None:
+            if self.client_address[0] != allowed:
+                self._send(403, "text/plain", b"Open this page in Home Assistant")
+                return
+            match (self.command, self.path.split("?")[0].strip("/")):
+                case ("GET", "recordings.zip"):
+                    self._send(200, "application/zip", recordings.archive())
+                case ("POST", "delete"):
+                    recordings.remove()
+                    self.send_response(303)
+                    self.send_header("Location", "./")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                case ("GET", ""):
+                    rows = "".join(
+                        f"<li>{html.escape(name)}: {count}</li>"
+                        for name, count in recordings.counts().items()
+                    )
+                    state = (
+                        f"Names that start with {html.escape(recordings.prefix)!r}"
+                        " are recorded, not enrolled."
+                        if recordings.prefix
+                        else "The recording mode is off."
+                    )
+                    page = PAGE.format(state=state, rows=rows, days=RECORDING_DAYS)
+                    self._send(200, "text/html; charset=utf-8", page.encode())
+                case _:
+                    self._send(404, "text/plain", b"Not found")
+
+        do_GET = do_POST = _route
+
+    return Page
+
+
+def make_handler(
+    voices: Voices, key: str, recordings: Recordings | None = None
+) -> type[BaseHTTPRequestHandler]:
     """Build the request handler."""
+
+    def counts() -> dict[str, int]:
+        return voices.counts() | (recordings.counts() if recordings else {})
+
+    def remove(name: str) -> bool:
+        if recordings and name in recordings.counts():
+            return recordings.remove(name)
+        return voices.remove(name)
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
@@ -233,7 +391,7 @@ def make_handler(voices: Voices, key: str) -> type[BaseHTTPRequestHandler]:
             parts = [unquote(p) for p in self.path.split("/") if p]
             match (self.command, parts):
                 case ("GET", ["persons"]):
-                    self._send(200, {"persons": voices.counts()})
+                    self._send(200, {"persons": counts()})
                 case ("GET", ["quality"]):
                     self._send(200, voices.quality())
                 case ("POST", ["identify"]):
@@ -241,11 +399,14 @@ def make_handler(voices: Voices, key: str) -> type[BaseHTTPRequestHandler]:
                         self._send(200, voices.identify(audio))
                 case ("POST", ["persons", name, "samples"]) if 0 < len(name) <= 50:
                     if (audio := self._audio()) is not None:
-                        self._send(200, voices.add(name, audio))
+                        if recordings and recordings.wanted(name):
+                            self._send(200, recordings.add(name, audio, self.raw))
+                        else:
+                            self._send(200, voices.add(name, audio))
                 case ("POST", ["persons", old, "rename", new]) if 0 < len(new) <= 50:
                     self._send(200, {"result": voices.rename(old, new)})
                 case ("DELETE", ["persons", name]):
-                    self._send(200, {"removed": voices.remove(name)})
+                    self._send(200, {"removed": remove(name)})
                 case _:
                     self._send(404, {"error": "not_found"})
 
@@ -258,8 +419,8 @@ def make_handler(voices: Voices, key: str) -> type[BaseHTTPRequestHandler]:
                 self.close_connection = True
                 self._send(400, {"error": "bad_audio"})
                 return None
-            raw = self.rfile.read(length)
-            return np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+            self.raw = self.rfile.read(length)
+            return np.frombuffer(self.raw, dtype="<i2").astype(np.float32) / 32768
 
         do_GET = do_POST = do_DELETE = _route
 
@@ -305,8 +466,15 @@ def main() -> None:
         write_private(key_file, secrets.token_urlsafe(32))
     key = key_file.read_text().strip()
     voices = Voices(Path(os.environ.get("MODEL_DIR", "/models")), data, options)
+    recordings = Recordings(data, voices.options["recording_prefix"])
     host = os.environ.get("BIND", "0.0.0.0")
-    server = ThreadingHTTPServer((host, PORT), make_handler(voices, key))
+    server = ThreadingHTTPServer((host, PORT), make_handler(voices, key, recordings))
+    page = ThreadingHTTPServer(
+        (host, INGRESS_PORT),
+        make_page_handler(recordings, os.environ.get("INGRESS_FROM", INGRESS_FROM)),
+    )
+    threading.Thread(target=page.serve_forever, daemon=True).start()
+    threading.Thread(target=recordings.expire_forever, daemon=True).start()
     threading.Thread(target=announce, args=(key,), daemon=True).start()
     print(f"Ready, model {voices.options['model']}, {len(voices.people)} voices")
     server.serve_forever()
