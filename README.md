@@ -37,11 +37,13 @@ Recordings are not stored (see below for the one exception), only the numeric vo
 
 ## Recording mode for measurements
 
-To compare models or thresholds you need real sentences. The app option `recording_prefix` is empty by default, and nothing is recorded. If you set it, for example to `Test`, then enrolling a name that starts with it keeps the audio instead of a voice print. It is not transcribed, not carried out and not used for the comparison. *Enrolled persons* shows the count. The page of the app offers the download, which also contains the voice prints for the comparison, and *Delete all*. Recordings are left out of backups and are deleted after seven days. Ask everybody first, and remove the option afterwards.
+To compare models or thresholds you need real sentences. The app option `recording_prefix` is empty by default, and nothing is recorded. If you set it, for example to `Test`, then enrolling a name that starts with it keeps the audio instead of a voice print. It is not transcribed, not carried out and not used for the comparison. *Enrolled persons* shows the count. The page of the app offers the download, which also contains the voice prints for the comparison, a comparison with the current settings, and *Delete all*. Recordings are left out of backups and are deleted after seven days. Ask everybody first, and remove the option afterwards.
 
 ## Sources
 
-[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), with models from [3D-Speaker](https://github.com/modelscope/3D-Speaker) (CAM++) and [WeSpeaker](https://github.com/wenet-e2e/wespeaker) (ResNet34). Both are downloaded when the app is built and checked against fixed checksums.
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), with models from [3D-Speaker](https://github.com/modelscope/3D-Speaker) (CAM++) and [WeSpeaker](https://github.com/wenet-e2e/wespeaker) (ResNet34). Both are downloaded unchanged when the app is built and checked against fixed checksums. The ResNet34 model (`wespeaker_en_voxceleb_resnet34_LM`) by the WeSpeaker authors was trained on [VoxCeleb](https://mm.kaist.ac.kr/datasets/voxceleb/) and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The two models score differently, so each needs its own thresholds. In a small test with two voices, `resnet34` worked with `threshold` 0.31, `margin` 0.15 and `unrecognized_below` 0.15. Measure with your own voices.
 
 ## Tests
 

@@ -299,13 +299,30 @@ class Recordings:
                 archive.writestr("voices.json", voices.export())
         return out.getvalue()
 
+    def check(self, voices: Voices) -> bytes:
+        """Compare all recordings with the live settings, and take the time."""
+        rows = []
+        with self.lock:
+            sounds = [
+                (f"{unquote(file.parent.name)}/{file.name}", file.read_bytes())
+                for file in self._files()
+            ]
+        for name, data in sounds:
+            with wave.open(io.BytesIO(data)) as sound:
+                raw = sound.readframes(sound.getnframes())
+            begin = time.monotonic()
+            found = voices.identify(np.frombuffer(raw, "<i2").astype(np.float32) / 32768)
+            took = round((time.monotonic() - begin) * 1000)
+            rows.append({"file": name, "ms": took, **found})
+        return json.dumps(rows, ensure_ascii=False).encode()
+
 
 PAGE = """<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>Speaker ID</title>
 <style>body{{font:16px system-ui;margin:2em;color-scheme:light dark}}</style>
 <h1>Recordings for measurements</h1><p>{state}</p><ul>{rows}</ul>
 <p>Deleted by itself after {days} days.</p>
-<p><a href="recordings.zip" download>Download</a></p>
+<p><a href="recordings.zip" download>Download</a> · <a href="results.json">Compare with the current settings</a></p>
 <form method="post" action="delete"
  onsubmit="return confirm('Delete all recordings?')"><button>Delete all</button></form>
 """
@@ -339,6 +356,8 @@ def make_page_handler(
             match (self.command, self.path.split("?")[0].strip("/")):
                 case ("GET", "recordings.zip"):
                     self._send(200, "application/zip", recordings.archive(voices))
+                case ("GET", "results.json") if voices:
+                    self._send(200, "application/json", recordings.check(voices))
                 case ("POST", "delete"):
                     recordings.remove()
                     self.send_response(303)

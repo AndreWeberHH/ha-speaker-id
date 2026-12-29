@@ -160,6 +160,8 @@ def test_recording_mode(tmp_path):
         assert len(archive.namelist()) == 4
         prints = json.loads(archive.read("voices.json"))
     assert "campplus" in prints["B"][0]["prints"]
+    checked = json.loads(recordings.check(voices))
+    assert len(checked) == 3 and all(row["ms"] >= 0 for row in checked)
     old = recordings._files()[0]
     os.utime(old, (0, 0))
     recordings.expire()
