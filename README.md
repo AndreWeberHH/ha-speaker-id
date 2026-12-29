@@ -18,11 +18,20 @@ If the service is slow or away, speech recognition carries on as before.
 
 ## Teach voices
 
-Enter a name in *Person to enroll* and switch on *Take voice samples*. Each sentence spoken through the pipeline is now a sample. It is **not** transcribed and **not** carried out. The satellite may signal that it understood nothing, that is expected. It ends after 15 samples, or after three minutes without one. A person is used for comparison from three samples on.
+Enter a name in *Person to enroll* and switch on *Take voice samples*. Each sentence spoken to the first device that hears you is now a sample, all other devices keep working. It is **not** transcribed and **not** carried out. The satellite may signal that it understood nothing, that is expected. It ends after 15 samples, or after three minutes without one. A person is used for comparison from three samples on.
 
 ## Result
 
 The sensor *Speaker* shows the name, `unsicher` (uncertain) or `unbekannt` (unrecognized). Attributes: `score`, `margin` to the next person, `speech_seconds`, `reason`, `recognized_at`. At the start of each request it goes back to `unsicher`, so an old name never stays.
+
+The sensor shows the latest request of all devices. **To act on a name, use the action `voice_speaker_id.current_speaker` instead**, in a sentence trigger or in a script that your assistant may call. It answers for the conversation that runs it, so several rooms at once never mix up. `result` is `recognized`, `uncertain`, `unrecognized` or `not_available` (typed, or a device without this speech-to-text entity), `name` is only set for `recognized`. Let such an automation run in `parallel` mode.
+
+```yaml
+- action: voice_speaker_id.current_speaker
+  response_variable: voice
+- set_conversation_response: >-
+    {{ 'You are ' ~ voice.name if voice.result == 'recognized' else 'I am not sure.' }}
+```
 
 Thresholds are options of the app. The action `voice_speaker_id.report` shows how well the stored samples separate, for both included models.
 

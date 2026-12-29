@@ -86,11 +86,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError("The new name is already in use")
         if result != "renamed":
             raise ServiceValidationError("This person is not known")
-        if manager.person == old:
-            manager.person = new
-        if manager.speaker == old:
-            manager.speaker = new
+        manager.async_renamed(old, new)
         await manager.async_refresh_persons()
+
+    async def current_speaker(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_current_speaker()
 
     async def report(call: ServiceCall) -> ServiceResponse:
         client = _manager(hass).client
@@ -124,6 +124,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "rename_person",
         rename,
         vol.Schema({vol.Required("person"): PERSON, vol.Required("new_name"): PERSON}),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "current_speaker",
+        current_speaker,
+        vol.Schema({}),
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,

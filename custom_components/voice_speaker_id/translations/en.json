@@ -92,6 +92,10 @@
           "description": "Must not be in use yet."
         }
       }
+    },
+    "current_speaker": {
+      "name": "Current speaker",
+      "description": "Tells who spoke the request that runs this action. Use it in a sentence trigger or in a script for a voice assistant. The answer belongs to the device that was spoken to."
     }
   }
 }

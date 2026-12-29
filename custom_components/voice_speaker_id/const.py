@@ -15,6 +15,11 @@ HOLD_SECONDS = 0.4
 REQUEST_SECONDS = 4
 MAX_AUDIO_SECONDS = 30
 
+# A question may use the voice of its own request for this long
+RESULT_SECONDS = 120
+# How long a question waits for a comparison that still runs
+RESULT_WAIT_SECONDS = 1
+
 PERSONS_REFRESH_SECONDS = 60
 
 ENROLL_SAMPLES = 15

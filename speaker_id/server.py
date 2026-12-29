@@ -30,6 +30,7 @@ SAMPLE_RATE = 16000
 MAX_BODY = SAMPLE_RATE * 2 * 40
 FRAME = SAMPLE_RATE // 50
 MIN_SAMPLES = 3
+MAX_SPEECH = 6 * SAMPLE_RATE  # more does not help and takes time
 PORT = 8099
 INGRESS_PORT = 8098
 # Only the Supervisor may ask for the page, it has checked the login
@@ -174,7 +175,8 @@ class Voices:
                 return out | {"reason": "no_profiles"}
             if out["speech_seconds"] < self.options["min_speech_seconds"]:
                 return out | {"reason": "too_short"}
-            voice = self._print(model, speech)
+        # Outside the lock, so that several devices can be compared at once
+        voice = self._print(model, speech[:MAX_SPEECH])
         ranked = sorted(
             ((float(voice @ center), name) for name, center in centers.items()),
             reverse=True,

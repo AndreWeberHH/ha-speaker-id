@@ -92,6 +92,10 @@
           "description": "Darf noch nicht vergeben sein."
         }
       }
+    },
+    "current_speaker": {
+      "name": "Aktueller Sprecher",
+      "description": "Sagt, wer die Anfrage gesprochen hat, die diese Aktion ausführt. Für Satzauslöser und Skripte eines Sprachassistenten. Die Antwort gehört immer zu dem Gerät, das angesprochen wurde."
     }
   }
 }

@@ -15,6 +15,8 @@ from homeassistant.components.stt import (
     SpeechResultState,
 )
 
+from homeassistant.helpers import chat_session
+
 from custom_components.voice_speaker_id import const, valid_name
 from custom_components.voice_speaker_id import stt as wrapper
 from custom_components.voice_speaker_id.client import SpeakerServiceError
@@ -204,3 +206,60 @@ def test_names():
     for bad in ("", "unsicher", "Unbekannt", "unknown", "x" * 51):
         with pytest.raises(Exception):
             valid_name(bad)
+
+
+async def in_conversation(hass, conversation, coro_function):
+    """Run like the pipeline of one device, in its own task."""
+
+    async def task():
+        with chat_session.async_get_chat_session(hass, conversation, context=None):
+            return await coro_function()
+
+    return await hass.async_create_task(task())
+
+
+async def test_every_device_gets_its_own_speaker(setup, hass):
+    async def slow(audio):
+        await asyncio.sleep(0.05 if audio.startswith(b"a") else 0.01)
+        return {"result": "recognized", "name": audio.decode()}
+
+    setup.client.identify.side_effect = slow
+
+    async def ask(name):
+        run = setup.manager.async_begin_run()
+        hass.async_create_task(setup.manager.async_identify(run, name.encode()))
+        # The question waits for its own comparison, also in a new task
+        return await hass.async_create_task(setup.manager.async_current_speaker())
+
+    names = ["a1", "b1", "a2", "b2"]
+    found = await asyncio.gather(
+        *(in_conversation(hass, f"device {n}", lambda n=n: ask(n)) for n in names)
+    )
+    assert [answer["name"] for answer in found] == names
+
+
+async def test_no_speaker_from_elsewhere(setup, hass):
+    async def speak():
+        await run(setup)
+        return await setup.manager.async_current_speaker()
+
+    assert (await in_conversation(hass, "one", speak))["name"] == "Person A"
+    current = setup.manager.async_current_speaker
+    assert (await in_conversation(hass, "two", current))["result"] == "not_available"
+    assert (await current())["result"] == "not_available"
+    # The next request of the same device forgets the name at once
+    setup.client.identify.side_effect = SpeakerServiceError("x")
+    answer = await in_conversation(hass, "one", speak)
+    assert (answer["result"], answer["name"]) == ("uncertain", None)
+    with patch("custom_components.voice_speaker_id.manager.RESULT_SECONDS", -1):
+        assert (await in_conversation(hass, "one", current))["result"] == (
+            "not_available"
+        )
+
+
+async def test_only_one_device_enrolls(setup, hass):
+    setup.manager.async_start_enrollment("Person B", 3)
+    assert (await in_conversation(hass, "one", lambda: run(setup))).text == ""
+    assert (await in_conversation(hass, "two", lambda: run(setup))).text == "Licht an."
+    assert (await in_conversation(hass, "one", lambda: run(setup))).text == ""
+    assert setup.manager.taken == 2

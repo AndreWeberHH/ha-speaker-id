@@ -88,7 +88,7 @@ class SpeakerSttEntity(SpeakerEntity, SpeechToTextEntity):
     ) -> SpeechAudioProcessing:
         """Return what the wrapped entity asks for."""
         # Nobody transcribes a sample, so the pipeline has to find its end
-        if self.manager.enrolling is None and (source := self._source):
+        if not self.manager.async_enrolls_here() and (source := self._source):
             return source.async_get_audio_processing(metadata)
         return DEFAULT_AUDIO_PROCESSING
 
@@ -102,7 +102,7 @@ class SpeakerSttEntity(SpeakerEntity, SpeechToTextEntity):
             and metadata.bit_rate == AudioBitRates.BITRATE_16
             and metadata.channel == AudioChannels.CHANNEL_MONO
         )
-        if (person := self.manager.enrolling) is not None:
+        if (person := self.manager.async_claim_enrollment()) is not None:
             await self._async_take_sample(person, stream, comparable)
             # Without a text the pipeline ends here: no sentence trigger,
             # no conversation agent, nothing is switched.

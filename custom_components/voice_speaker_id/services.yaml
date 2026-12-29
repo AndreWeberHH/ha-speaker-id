@@ -29,3 +29,4 @@ rename_person:
       selector:
         text:
 report:
+current_speaker:
